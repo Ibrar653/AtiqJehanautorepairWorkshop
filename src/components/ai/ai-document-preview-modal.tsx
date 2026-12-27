@@ -141,9 +141,9 @@ export function AIDocumentPreviewModal({
             ) : (
               <div className="mx-auto max-w-[794px] bg-white shadow-xl rounded-lg overflow-hidden border border-slate-200">
                 {docRef.type === "invoice" ? (
-                  <InvoicePrintView invoice={record} />
+                  <InvoicePrintView invoice={record} isForPdf />
                 ) : (
-                  <JobCardPrintView jobCard={record} />
+                  <JobCardPrintView jobCard={record} isForPdf />
                 )}
               </div>
             )}

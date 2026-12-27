@@ -116,10 +116,10 @@ function extractRawErrorInfo(err: unknown): { status?: number; message: string }
     typeof anyErr?.status === "number"
       ? anyErr.status
       : typeof anyErr?.statusCode === "number"
-      ? anyErr.statusCode
-      : typeof anyErr?.response?.status === "number"
-      ? anyErr.response.status
-      : undefined;
+        ? anyErr.statusCode
+        : typeof anyErr?.response?.status === "number"
+          ? anyErr.response.status
+          : undefined;
 
   const rawText =
     anyErr?.error?.message ||
@@ -150,9 +150,8 @@ export function classifyProviderError(
     return {
       category: "api_key_missing",
       title: `${providerName} API Key Missing`,
-      userMessage: `${providerName} is not configured yet. Add ${
-        provider === "gemini" ? "GEMINI_API_KEY" : "OPENAI_API_KEY"
-      } in .env.local or Vercel Environment Variables and redeploy.`,
+      userMessage: `${providerName} is not configured yet. Add ${provider === "gemini" ? "GEMINI_API_KEY" : "OPENAI_API_KEY"
+        } in .env.local or Vercel Environment Variables and redeploy.`,
       detail: message,
     };
   }
@@ -173,9 +172,8 @@ export function classifyProviderError(
     return {
       category: "invalid_api_key",
       title: `${providerName} API Key Rejected`,
-      userMessage: `${providerName} rejected the configured API key. Verify ${
-        provider === "gemini" ? "GEMINI_API_KEY" : "OPENAI_API_KEY"
-      } in Google AI Studio / OpenAI dashboard and update Vercel Environment Variables.`,
+      userMessage: `${providerName} rejected the configured API key. Verify ${provider === "gemini" ? "GEMINI_API_KEY" : "OPENAI_API_KEY"
+        } in Google AI Studio / OpenAI dashboard and update Vercel Environment Variables.`,
       detail: message,
     };
   }
@@ -195,11 +193,10 @@ export function classifyProviderError(
     return {
       category: "model_unavailable",
       title: `Model "${modelId || "selected"}" Unavailable`,
-      userMessage: `The model "${modelId || "selected"}" is not enabled for your ${providerName} project.${
-        suggestedFreeModelId
-          ? ` Please select an available free-tier model such as ${suggestedFreeModelId} or gemini-2.5-flash.`
-          : " Please choose another verified model from the Model selector."
-      }`,
+      userMessage: `The model "${modelId || "selected"}" is not enabled for your ${providerName} project.${suggestedFreeModelId
+        ? ` Please select an available free-tier model such as ${suggestedFreeModelId} or gemini-2.5-flash.`
+        : " Please choose another verified model from the Model selector."
+        }`,
       detail: message,
       suggestedFreeModelId,
     };
@@ -235,8 +232,8 @@ export function classifyProviderError(
       userMessage: isGeminiZeroModel
         ? `Your Google AI Studio project currently has 0 free-tier quota for "${modelId}". Select a free-tier-eligible model such as ${suggestedFreeModelId} (or check AI Studio Rate Limits). Paid billing will NOT be enabled automatically.`
         : provider === "gemini"
-        ? `Google Gemini reports that free-tier quota is unavailable or billing is required for this project/region. Check Google AI Studio → Rate Limits or switch to an eligible free-tier model manually.`
-        : `OpenAI reports insufficient credits or billing quota on this API key. Check your OpenAI billing balance or switch provider manually.`,
+          ? `Google Gemini reports that free-tier quota is unavailable or billing is required for this project/region. Check Google AI Studio → Rate Limits or switch to an eligible free-tier model manually.`
+          : `OpenAI reports insufficient credits or billing quota on this API key. Check your OpenAI billing balance or switch provider manually.`,
       detail: message,
       suggestedFreeModelId,
     };
@@ -264,13 +261,11 @@ export function classifyProviderError(
       return {
         category: "quota_exceeded",
         title: `${providerName} Daily Free-Tier Quota Reached`,
-        userMessage: `Your ${providerName} project has reached its daily request limit for "${
-          modelId || "this model"
-        }".${
-          suggestedFreeModelId
+        userMessage: `Your ${providerName} project has reached its daily request limit for "${modelId || "this model"
+          }".${suggestedFreeModelId
             ? ` Try switching to ${suggestedFreeModelId} (separate free-tier quota) or wait for the daily quota reset.`
             : " Wait for the daily quota reset or review usage in Google AI Studio."
-        }`,
+          }`,
         detail: message,
         suggestedFreeModelId,
       };
@@ -279,11 +274,10 @@ export function classifyProviderError(
     return {
       category: "rate_limited",
       title: `${providerName} Temporary Rate Limit`,
-      userMessage: `${providerName} per-minute rate limit (RPM/TPM) was reached.${
-        retryAfterSeconds
-          ? ` Please wait ~${retryAfterSeconds}s and retry.`
-          : " Please wait 15–30 seconds and retry."
-      } This is a temporary throttle — not a billing failure.`,
+      userMessage: `${providerName} per-minute rate limit (RPM/TPM) was reached.${retryAfterSeconds
+        ? ` Please wait ~${retryAfterSeconds}s and retry.`
+        : " Please wait 15–30 seconds and retry."
+        } This is a temporary throttle — not a billing failure.`,
       detail: message,
       retryAfterSeconds,
     };

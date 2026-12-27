@@ -874,10 +874,10 @@
   }
 }
 
-/* ─── Print Styles (100% Protected — Unchanged A4 Output) ──────────────── */
+/* ─── Print Styles (Dynamic A4 Single- & Multi-Page Output) ─────────────── */
 @page {
   size: A4 portrait;
-  margin: 5mm;
+  margin: 6mm;
 }
 
 @media print {
@@ -887,8 +887,9 @@
   body.dark,
   .dark,
   .glass-canvas {
-    width: 210mm;
-    height: 297mm;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
     margin: 0 !important;
     padding: 0 !important;
     background: white !important;
@@ -929,17 +930,10 @@
     background: #FFFFFF !important;
     box-shadow: none !important;
     backdrop-filter: none !important;
-  }
-
-  .job-card-print {
-    width: 200mm;
-    max-height: 287mm;
-    margin: 0 auto;
-    overflow: hidden;
-    page-break-after: avoid;
-    page-break-before: avoid;
-    break-inside: avoid;
-    box-sizing: border-box;
+    width: 100% !important;
+    margin: 0 auto !important;
+    overflow: visible !important;
+    box-sizing: border-box !important;
   }
 
   .no-print,
@@ -976,7 +970,15 @@
     display: block !important;
   }
 
-  table,
+  .print-items-table {
+    page-break-inside: auto !important;
+    break-inside: auto !important;
+  }
+
+  .print-items-table thead {
+    display: table-header-group !important;
+  }
+
   tr,
   td,
   th {
@@ -984,6 +986,7 @@
     break-inside: avoid !important;
   }
 
+  .print-keep-together,
   .page-break-avoid,
   .job-card-signatures,
   .signature-box,
