@@ -1,19 +1,23 @@
 "use client";
 
+import { useRef } from "react";
 import type { JobCardWithRelations } from "@/types/database";
 import { formatAmount, formatCurrency, formatDate, resolveDocumentFinancials } from "@/lib/utils";
 import { useWorkspace } from "@/lib/context/workspace-context";
 import {
   cleanOptionalText,
+  estimateFillerRowCount,
   getDensityClasses,
   getPrintDensityMode,
   PrintBillingSummary,
+  PrintBlankItemRows,
   PrintInfoField,
   PrintInfoGrid,
   PrintSignatureBlock,
   PrintTermsBlock,
   resolvePrintVisibility,
   SHARED_PRINT_CSS,
+  useDynamicFillerRowCount,
 } from "@/components/print/print-layout-shared";
 
 interface JobCardPrintViewProps {
@@ -165,10 +169,44 @@ export function JobCardPrintView({ jobCard, isForPdf = false }: JobCardPrintView
     : [];
 
   const showBothCategories = visibility.showServices && visibility.showSpareParts;
+  const fillTarget: "service" | "part" | null = visibility.showSpareParts
+    ? "part"
+    : visibility.showServices
+    ? "service"
+    : null;
+
+  const paymentMethodValue =
+    (jobCard as any).payment_method || (jobCard as any).advance_payment_method;
+
+  const estimatedBlankRows = estimateFillerRowCount({
+    layoutMode,
+    leftInfoCount: leftInfoFields.length,
+    rightInfoCount: rightInfoFields.length,
+    fullWidthInfoCount: fullWidthFields.length,
+    serviceCount: serviceItems.length,
+    partCount: sparePartItems.length,
+    showDiscount: visibility.showDiscount,
+    showVat: visibility.showVat,
+    paymentCount: 0,
+    hasStampAndSignature: false,
+    hasPaymentMethod: Boolean(cleanOptionalText(paymentMethodValue)),
+  });
+
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const fillerTableRef = useRef<HTMLTableElement | null>(null);
+  const blankRowCount = useDynamicFillerRowCount(
+    rootRef,
+    fillerTableRef,
+    estimatedBlankRows,
+    !isMultiPage && fillTarget !== null,
+    `${jobCard.id || jobCard.job_card_number}-${serviceItems.length}-${sparePartItems.length}-${visibility.showDiscount}-${visibility.showVat}`
+  );
+
   const pdfMinHeight = isForPdf && !isMultiPage ? "1090px" : undefined;
 
   return (
     <div
+      ref={rootRef}
       className={
         isForPdf
           ? `job-card-print print-layout-${layoutMode} bg-white text-black leading-tight font-sans ${density.rootText} flex flex-col`
@@ -264,7 +302,13 @@ export function JobCardPrintView({ jobCard, isForPdf = false }: JobCardPrintView
 
       {/* ─── 3. Services Table (Hidden when no services added) ─── */}
       {visibility.showServices && (
-        <div className={`border border-black ${density.sectionGap} bg-white`}>
+        <div
+          className={`border border-black ${density.sectionGap} bg-white ${
+            fillTarget === "service" && !isMultiPage
+              ? "flex-1 flex flex-col print-table-fill-wrapper"
+              : ""
+          }`}
+        >
           <div
             className="bg-gray-800 text-white px-2.5 py-1.5 font-bold uppercase text-[8.5px] tracking-wider flex justify-between print-section-bar"
             data-pdf-avoid="true"
@@ -279,7 +323,10 @@ export function JobCardPrintView({ jobCard, isForPdf = false }: JobCardPrintView
             </span>
           </div>
           <table
-            className="w-full table-fixed border-collapse text-left print-items-table"
+            ref={fillTarget === "service" ? fillerTableRef : undefined}
+            className={`w-full table-fixed border-collapse text-left print-items-table ${
+              fillTarget === "service" && !isMultiPage ? "flex-1" : ""
+            }`}
             style={{ width: "100%", tableLayout: "fixed" }}
           >
             <colgroup>
@@ -304,7 +351,9 @@ export function JobCardPrintView({ jobCard, isForPdf = false }: JobCardPrintView
                 <tr
                   key={s.id || idx}
                   className={`${
-                    idx === serviceItems.length - 1 ? "" : "border-b border-gray-200"
+                    idx === serviceItems.length - 1 && !(fillTarget === "service" && blankRowCount > 0)
+                      ? ""
+                      : "border-b border-gray-200"
                   } ${density.tableRowText}`}
                   data-pdf-avoid="true"
                 >
@@ -322,6 +371,9 @@ export function JobCardPrintView({ jobCard, isForPdf = false }: JobCardPrintView
                   </td>
                 </tr>
               ))}
+              {fillTarget === "service" && blankRowCount > 0 && (
+                <PrintBlankItemRows count={blankRowCount} variant="service" density={density} />
+              )}
             </tbody>
           </table>
         </div>
@@ -329,7 +381,13 @@ export function JobCardPrintView({ jobCard, isForPdf = false }: JobCardPrintView
 
       {/* ─── 3B. Spare Parts Table (Hidden when no spare parts added) ─── */}
       {visibility.showSpareParts && (
-        <div className={`border border-black ${density.sectionGap} bg-white`}>
+        <div
+          className={`border border-black ${density.sectionGap} bg-white ${
+            fillTarget === "part" && !isMultiPage
+              ? "flex-1 flex flex-col print-table-fill-wrapper"
+              : ""
+          }`}
+        >
           <div
             className="bg-gray-800 text-white px-2.5 py-1.5 font-bold uppercase text-[8.5px] tracking-wider flex justify-between print-section-bar"
             data-pdf-avoid="true"
@@ -344,7 +402,10 @@ export function JobCardPrintView({ jobCard, isForPdf = false }: JobCardPrintView
             </span>
           </div>
           <table
-            className="w-full table-fixed border-collapse text-left print-items-table"
+            ref={fillTarget === "part" ? fillerTableRef : undefined}
+            className={`w-full table-fixed border-collapse text-left print-items-table ${
+              fillTarget === "part" && !isMultiPage ? "flex-1" : ""
+            }`}
             style={{ width: "100%", tableLayout: "fixed" }}
           >
             <colgroup>
@@ -373,7 +434,9 @@ export function JobCardPrintView({ jobCard, isForPdf = false }: JobCardPrintView
                 <tr
                   key={p.id || idx}
                   className={`${
-                    idx === sparePartItems.length - 1 ? "" : "border-b border-gray-200"
+                    idx === sparePartItems.length - 1 && !(fillTarget === "part" && blankRowCount > 0)
+                      ? ""
+                      : "border-b border-gray-200"
                   } ${density.tableRowText}`}
                   data-pdf-avoid="true"
                 >
@@ -394,13 +457,16 @@ export function JobCardPrintView({ jobCard, isForPdf = false }: JobCardPrintView
                   </td>
                 </tr>
               ))}
+              {fillTarget === "part" && blankRowCount > 0 && (
+                <PrintBlankItemRows count={blankRowCount} variant="part" density={density} />
+              )}
             </tbody>
           </table>
         </div>
       )}
 
-      {/* ─── 4. Flexible Vertical Spacer (Balances short & medium A4 pages) ─── */}
-      {!isMultiPage && (
+      {/* ─── Flexible Spacer only if document has zero items at all ─── */}
+      {!isMultiPage && fillTarget === null && (
         <div
           className="print-flex-spacer flex-1"
           style={{ minHeight: layoutMode === "short" ? "40px" : "16px" }}

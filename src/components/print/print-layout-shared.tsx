@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { formatAmount, formatCurrency, formatDate } from "@/lib/utils";
 import type { Payment } from "@/types/database";
 
@@ -593,6 +593,212 @@ export function PrintSignatureBlock({
 }
 
 /**
+ * Dynamically estimates how many empty bordered rows fit cleanly between the last
+ * real item row and the Terms & Conditions section on a single printable A4 page.
+ *
+ * Uses the actual section counts (info fields, real items, billing summary rows,
+ * payment transactions, stamp/signatures, density padding, and margins) instead
+ * of a fixed row count. Returns 0 for multi-page (long) documents.
+ */
+export function estimateFillerRowCount(params: {
+  layoutMode: PrintDensityMode;
+  leftInfoCount: number;
+  rightInfoCount: number;
+  fullWidthInfoCount: number;
+  serviceCount: number;
+  partCount: number;
+  showDiscount: boolean;
+  showVat: boolean;
+  paymentCount: number;
+  hasStampAndSignature: boolean;
+  hasPaymentMethod?: boolean;
+}): number {
+  if (params.layoutMode === "long") return 0;
+
+  // Target printable A4 height in CSS px (96 DPI):
+  // Short/medium uses 1090px container minus ~40px vertical padding = 1050px usable.
+  const usableHeightPx = params.layoutMode === "short" ? 1050 : 1044;
+  const gapPx = params.layoutMode === "short" ? 12 : 8;
+
+  // Measure estimated heights per actual rendered block
+  const headerH = params.layoutMode === "short" ? 104 : 96;
+
+  const infoRowH = params.layoutMode === "short" ? 21 : 18;
+  const effectiveInfoRows =
+    params.rightInfoCount > 0
+      ? Math.max(params.leftInfoCount, params.rightInfoCount)
+      : Math.ceil(params.leftInfoCount / 2);
+  const infoGridH =
+    effectiveInfoRows * infoRowH + params.fullWidthInfoCount * infoRowH + 4;
+
+  const sectionBarH = 26;
+  const tableHeadH = 25;
+  const itemRowH = params.layoutMode === "short" ? 29.5 : 23;
+
+  const hasServices = params.serviceCount > 0;
+  const hasParts = params.partCount > 0;
+
+  let tablesH = 0;
+  if (hasServices) {
+    tablesH += sectionBarH + tableHeadH + params.serviceCount * itemRowH + 2;
+  }
+  if (hasParts) {
+    tablesH += sectionBarH + tableHeadH + params.partCount * itemRowH + 2;
+  }
+  if (hasServices && hasParts) {
+    tablesH += gapPx;
+  }
+
+  const termsH = params.layoutMode === "short" ? 132 : 114;
+
+  const summaryRowH = params.layoutMode === "short" ? 26 : 21;
+  const summaryTotalH = params.layoutMode === "short" ? 32 : 26;
+  const summaryRowsCount =
+    (hasServices ? 1 : 0) +
+    (hasParts ? 1 : 0) +
+    1 + // Subtotal
+    (params.showDiscount ? 1 : 0) +
+    (params.showVat ? 1 : 0) +
+    2; // Paid Amount + Pending Balance
+  const leftSummaryMinH =
+    46 +
+    (params.hasPaymentMethod ? 20 : 0) +
+    (params.paymentCount > 0 ? 22 + params.paymentCount * 16 : 0);
+  const billingH = Math.max(
+    summaryRowsCount * summaryRowH + summaryTotalH + 4,
+    leftSummaryMinH
+  );
+
+  const signaturesH = params.hasStampAndSignature
+    ? params.layoutMode === "short"
+      ? 118
+      : 108
+    : params.layoutMode === "short"
+    ? 82
+    : 72;
+
+  // Total gaps: header->info, info->table(s), lastTable->terms, terms->billing, billing->signatures
+  const totalGaps = gapPx * 5;
+  const usedHeightPx = headerH + infoGridH + tablesH + termsH + billingH + signaturesH + totalGaps;
+  const remainingPx = usableHeightPx - usedHeightPx;
+
+  if (remainingPx < itemRowH) return 0;
+  return Math.max(0, Math.min(28, Math.floor(remainingPx / itemRowH)));
+}
+
+/**
+ * Client-side refinement hook: measures the actual rendered A4 container height
+ * and exact row height after mount so the filler grid meets Terms & Conditions
+ * cleanly without overflowing onto an extra page.
+ */
+export function useDynamicFillerRowCount(
+  rootRef: React.RefObject<HTMLDivElement | null>,
+  fillerTableRef: React.RefObject<HTMLTableElement | null>,
+  estimatedCount: number,
+  enabled: boolean,
+  depsKey: string
+): number {
+  const [count, setCount] = useState(estimatedCount);
+
+  useEffect(() => {
+    setCount(estimatedCount);
+  }, [estimatedCount, depsKey]);
+
+  useEffect(() => {
+    if (!enabled) {
+      setCount(0);
+      return;
+    }
+    const raf = requestAnimationFrame(() => {
+      const root = rootRef.current;
+      const table = fillerTableRef.current;
+      if (!root || !table) return;
+
+      const sampleRow = table.querySelector<HTMLTableRowElement>("tbody tr");
+      const rowHeight = sampleRow?.getBoundingClientRect().height || 0;
+      if (rowHeight < 12) return;
+
+      // Actual free height inside the table wrapper not yet filled by real/blank rows
+      const wrapper = table.parentElement;
+      if (!wrapper) return;
+
+      const wrapperHeight = wrapper.getBoundingClientRect().height;
+      const headerEl = wrapper.querySelector<HTMLElement>(".print-section-bar");
+      const headerHeight = headerEl?.getBoundingClientRect().height || 0;
+      const tableHeight = table.getBoundingClientRect().height;
+
+      const leftoverPx = wrapperHeight - (headerHeight + tableHeight);
+      if (leftoverPx >= rowHeight) {
+        const extra = Math.floor(leftoverPx / rowHeight);
+        setCount((prev) => Math.min(30, prev + extra));
+      } else if (leftoverPx < -rowHeight * 0.5 && count > 0) {
+        // Trim only if we accidentally overshot the single-page height
+        const rootOverflow = root.scrollHeight - root.clientHeight;
+        if (rootOverflow > 2) {
+          const trim = Math.ceil(rootOverflow / rowHeight);
+          setCount((prev) => Math.max(0, prev - trim));
+        }
+      }
+    });
+
+    return () => cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enabled, depsKey, estimatedCount]);
+
+  return enabled ? count : 0;
+}
+
+/**
+ * Renders pure visual blank bordered rows matching the exact column widths,
+ * borders, padding, and row height of real Service or Spare Parts rows.
+ * No zeros, dummy item numbers, or placeholder text are printed.
+ */
+export function PrintBlankItemRows({
+  count,
+  variant,
+  density,
+}: {
+  count: number;
+  variant: "service" | "part";
+  density: ReturnType<typeof getDensityClasses>;
+}) {
+  if (count <= 0) return null;
+
+  return (
+    <>
+      {Array.from({ length: count }, (_, idx) => {
+        const isLast = idx === count - 1;
+        return (
+          <tr
+            key={`blank-${variant}-${idx}`}
+            aria-hidden="true"
+            className={`${isLast ? "" : "border-b border-gray-200"} ${density.tableRowText} print-blank-row`}
+          >
+            <td className={`${density.tableCellPad} border-r border-gray-300 text-center`}>
+              &nbsp;
+            </td>
+            <td className={`${density.tableCellPad} border-r border-gray-300`}>
+              &nbsp;
+            </td>
+            {variant === "part" && (
+              <td className={`${density.tableCellPad} border-r border-gray-300 text-center`}>
+                &nbsp;
+              </td>
+            )}
+            <td className={`${density.tableCellPad} border-r border-gray-300 text-right`}>
+              &nbsp;
+            </td>
+            <td className={`${density.tableCellPad} text-right`}>
+              &nbsp;
+            </td>
+          </tr>
+        );
+      })}
+    </>
+  );
+}
+
+/**
  * Shared dynamic @media print stylesheet for both Invoices & Job Cards.
  * - Short/medium docs fill a single balanced A4 page cleanly using flexbox.
  * - Long docs flow naturally across multiple A4 pages with repeating table headers
@@ -642,6 +848,15 @@ export const SHARED_PRINT_CSS = `
       padding: 0 !important;
       page-break-inside: avoid !important;
       break-inside: avoid !important;
+    }
+    .print-table-fill-wrapper {
+      flex: 1 1 auto !important;
+      display: flex !important;
+      flex-direction: column !important;
+    }
+    .print-table-fill-wrapper .print-items-table {
+      flex: 1 1 auto !important;
+      height: 100% !important;
     }
     .print-layout-long {
       min-height: 0 !important;
