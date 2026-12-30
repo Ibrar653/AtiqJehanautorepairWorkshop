@@ -9,12 +9,11 @@ import {
   estimateFillerRowCount,
   getDensityClasses,
   getPrintDensityMode,
-  PrintBillingSummary,
   PrintBlankItemRows,
   PrintInfoField,
   PrintInfoGrid,
   PrintSignatureBlock,
-  PrintTermsBlock,
+  PrintTermsAndTotals,
   resolvePrintVisibility,
   SHARED_PRINT_CSS,
   useDynamicFillerRowCount,
@@ -474,39 +473,29 @@ export function JobCardPrintView({ jobCard, isForPdf = false }: JobCardPrintView
         />
       )}
 
-      {/* ─── Bottom Anchored Footer Group: Terms → Billing Summary → Signatures ─── */}
-      <div className={isMultiPage ? "w-full mt-2" : "w-full mt-auto"}>
-        {/* ─── 5. Terms & Conditions ─── */}
-        <PrintTermsBlock density={density} sectionGap={density.sectionGap} />
+      {/* ─── Bottom Anchored Footer Group: Unified Terms & Totals → Signatures ─── */}
+      <div className={isMultiPage ? "w-full mt-2 print-keep-together" : "w-full mt-auto"} data-pdf-avoid="true">
+        <PrintTermsAndTotals
+          servicesTotal={servicesTotal}
+          sparePartsTotal={sparePartsTotal}
+          subtotal={subtotal}
+          discount={discount}
+          discountLabel={discountLabel}
+          vatLabel={vatLabel}
+          vatAmount={vatAmount}
+          total={grandTotal}
+          paid={totalPaid}
+          balance={pendingBalance}
+          visibility={visibility}
+          density={density}
+          sectionGap={density.sectionGap}
+        />
 
-        {/* ─── 6 & 7. Keep Billing Summary + Signatures Together ─── */}
-        <div className="w-full print-keep-together" data-pdf-avoid="true">
-          <PrintBillingSummary
-            servicesTotal={servicesTotal}
-            sparePartsTotal={sparePartsTotal}
-            subtotal={subtotal}
-            discount={discount}
-            discountLabel={discountLabel}
-            vatLabel={vatLabel}
-            vatAmount={vatAmount}
-            total={grandTotal}
-            paid={totalPaid}
-            balance={pendingBalance}
-            visibility={visibility}
-            paymentStatusText={paymentStatus}
-            paymentColorHex={paymentColorHex}
-            paymentBgHex={paymentBgHex}
-            paymentMethod={(jobCard as any).payment_method || (jobCard as any).advance_payment_method}
-            density={density}
-            sectionGap={density.sectionGap}
-          />
-
-          <PrintSignatureBlock
-            variant="job_card"
-            density={density}
-            showStampAndSignature={false}
-          />
-        </div>
+        <PrintSignatureBlock
+          variant="job_card"
+          density={density}
+          showStampAndSignature={false}
+        />
       </div>
     </div>
   );

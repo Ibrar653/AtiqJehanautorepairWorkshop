@@ -9,12 +9,11 @@ import {
   estimateFillerRowCount,
   getDensityClasses,
   getPrintDensityMode,
-  PrintBillingSummary,
   PrintBlankItemRows,
   PrintInfoField,
   PrintInfoGrid,
   PrintSignatureBlock,
-  PrintTermsBlock,
+  PrintTermsAndTotals,
   resolvePrintVisibility,
   SHARED_PRINT_CSS,
   useDynamicFillerRowCount,
@@ -484,39 +483,29 @@ export function InvoicePrintView({ invoice, isForPdf = false }: InvoicePrintView
         />
       )}
 
-      {/* ─── Bottom Anchored Footer Group: Terms → Billing Summary → Signatures ─── */}
-      <div className={isMultiPage ? "w-full mt-2" : "w-full mt-auto"}>
-        {/* ─── 5. Terms & Conditions ─── */}
-        <PrintTermsBlock density={density} sectionGap={density.sectionGap} />
+      {/* ─── Bottom Anchored Footer Group: Unified Terms & Totals → Signatures ─── */}
+      <div className={isMultiPage ? "w-full mt-2 print-keep-together" : "w-full mt-auto"} data-pdf-avoid="true">
+        <PrintTermsAndTotals
+          servicesTotal={servicesTotal}
+          sparePartsTotal={sparePartsTotal}
+          subtotal={subtotal}
+          discount={discount}
+          discountLabel={discountLabel}
+          vatLabel={vatLabel}
+          vatAmount={vatAmount}
+          total={total}
+          paid={paid}
+          balance={balance}
+          visibility={visibility}
+          density={density}
+          sectionGap={density.sectionGap}
+        />
 
-        {/* ─── 6 & 7. Keep Billing Summary + Signatures Together ─── */}
-        <div className="w-full print-keep-together" data-pdf-avoid="true">
-          <PrintBillingSummary
-            servicesTotal={servicesTotal}
-            sparePartsTotal={sparePartsTotal}
-            subtotal={subtotal}
-            discount={discount}
-            discountLabel={discountLabel}
-            vatLabel={vatLabel}
-            vatAmount={vatAmount}
-            total={total}
-            paid={paid}
-            balance={balance}
-            visibility={visibility}
-            paymentStatusText={paymentStatusText}
-            paymentColorHex={paymentColorHex}
-            paymentBgHex={paymentBgHex}
-            payments={payments}
-            density={density}
-            sectionGap={density.sectionGap}
-          />
-
-          <PrintSignatureBlock
-            variant="invoice"
-            density={density}
-            showStampAndSignature={true}
-          />
-        </div>
+        <PrintSignatureBlock
+          variant="invoice"
+          density={density}
+          showStampAndSignature={true}
+        />
       </div>
     </div>
   );

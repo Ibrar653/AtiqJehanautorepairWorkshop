@@ -1,8 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { formatAmount, formatCurrency, formatDate } from "@/lib/utils";
-import type { Payment } from "@/types/database";
+import { formatAmount, formatCurrency } from "@/lib/utils";
 
 export type PrintDensityMode = "short" | "medium" | "long";
 
@@ -69,20 +68,21 @@ export function getDensityClasses(mode: PrintDensityMode) {
     case "short":
       return {
         rootText: "text-[10px]",
-        sectionGap: "mb-3",
+        sectionGap: "mb-2.5",
         headerPad: "p-3",
         tableHeaderText: "text-[8.5px]",
         tableRowText: "text-[9.5px]",
         tableCellPad: "py-2 px-2.5",
         infoCellPad: "py-1 px-2.5",
         infoText: "text-[9px]",
-        termsText: "text-[7.5px] leading-[1.35]",
-        termsHeading: "text-[8.5px]",
-        termsPad: "p-2.5",
+        termsText: "text-[8.75px] leading-[1.42]",
+        termsHeading: "text-[9.5px]",
+        termsPad: "p-3",
+        termsGap: "space-y-1.5",
         summaryText: "text-[9.5px]",
-        summaryCellPad: "py-1.5 px-3",
+        summaryCellPad: "py-1.75 px-3",
         totalText: "text-[11.5px]",
-        totalPad: "py-2 px-3",
+        totalPad: "py-2.25 px-3",
         sigMinHeight: "68px",
         sigTopPad: "pt-2.5",
       };
@@ -96,15 +96,16 @@ export function getDensityClasses(mode: PrintDensityMode) {
         tableCellPad: "py-1.25 px-2",
         infoCellPad: "py-0.75 px-2",
         infoText: "text-[8.25px]",
-        termsText: "text-[6.75px] leading-[1.25]",
-        termsHeading: "text-[7.75px]",
-        termsPad: "p-2",
+        termsText: "text-[8px] leading-[1.36]",
+        termsHeading: "text-[8.75px]",
+        termsPad: "p-2.5",
+        termsGap: "space-y-1",
         summaryText: "text-[8.75px]",
-        summaryCellPad: "py-1 px-2.5",
+        summaryCellPad: "py-1.25 px-2.5",
         totalText: "text-[10.5px]",
-        totalPad: "py-1.5 px-2.5",
-        sigMinHeight: "66px",
-        sigTopPad: "pt-3",
+        totalPad: "py-1.75 px-2.5",
+        sigMinHeight: "64px",
+        sigTopPad: "pt-2.5",
       };
     case "long":
       // Keep font sizes readable across multiple A4 pages — never compress to tiny text!
@@ -117,15 +118,16 @@ export function getDensityClasses(mode: PrintDensityMode) {
         tableCellPad: "py-1.5 px-2",
         infoCellPad: "py-0.75 px-2",
         infoText: "text-[8.25px]",
-        termsText: "text-[7px] leading-[1.28]",
-        termsHeading: "text-[8px]",
-        termsPad: "p-2",
+        termsText: "text-[8px] leading-[1.36]",
+        termsHeading: "text-[8.75px]",
+        termsPad: "p-2.5",
+        termsGap: "space-y-1",
         summaryText: "text-[9px]",
-        summaryCellPad: "py-1.25 px-2.5",
+        summaryCellPad: "py-1.5 px-2.5",
         totalText: "text-[10.75px]",
-        totalPad: "py-1.5 px-2.5",
-        sigMinHeight: "70px",
-        sigTopPad: "pt-3",
+        totalPad: "py-2 px-2.5",
+        sigMinHeight: "68px",
+        sigTopPad: "pt-2.5",
       };
   }
 }
@@ -282,13 +284,17 @@ export function PrintTermsBlock({
 }
 
 /**
- * Shared Billing Summary & Payment Status block with strictly conditional rows:
- * - Hides Services Subtotal if no services exist
- * - Hides Spare Parts Subtotal if no spare parts exist
- * - Hides Discount row if discount is 0 / empty / null
- * - Hides VAT row if VAT amount is 0 / not applied
+ * Shared unified Terms & Conditions + Billing Summary Totals panel.
+ * - Removes the lower-left Payment Status & Payment Transactions section completely.
+ * - Gives Terms & Conditions generous width (col-span-7), larger readable typography,
+ *   and clear spacing between each numbered condition.
+ * - Places strictly conditional Billing Summary Totals cleanly beside it (col-span-5):
+ *   - Hides Services Subtotal if no services exist
+ *   - Hides Spare Parts Subtotal if no spare parts exist
+ *   - Hides Discount row if discount is 0 / empty / null
+ *   - Hides VAT row if VAT amount is 0 / not applied
  */
-export function PrintBillingSummary({
+export function PrintTermsAndTotals({
   servicesTotal,
   sparePartsTotal,
   subtotal,
@@ -300,11 +306,6 @@ export function PrintBillingSummary({
   paid,
   balance,
   visibility,
-  paymentStatusText,
-  paymentColorHex,
-  paymentBgHex,
-  paymentMethod,
-  payments = [],
   density,
   sectionGap,
 }: {
@@ -319,81 +320,40 @@ export function PrintBillingSummary({
   paid: number;
   balance: number;
   visibility: PrintVisibility;
-  paymentStatusText: string;
-  paymentColorHex: string;
-  paymentBgHex?: string;
-  paymentMethod?: string | null;
-  payments?: Payment[];
   density: ReturnType<typeof getDensityClasses>;
   sectionGap: string;
 }) {
-  const cleanMethod = cleanOptionalText(paymentMethod);
-
   return (
     <div
       className={`border border-black ${sectionGap} bg-white overflow-hidden print-keep-together`}
       data-pdf-avoid="true"
     >
       <div className="grid grid-cols-12 items-stretch">
-        {/* Left: Payment Status & Optional Payment Transactions */}
-        <div className="col-span-6 p-3 border-r border-black flex flex-col justify-start bg-gray-50/50">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[8.5px] uppercase font-black text-gray-800 tracking-wide">
-              Payment Status:
-            </span>
-            <span
-              className="px-2.5 py-0.5 rounded font-black text-[9.5px] uppercase border tracking-wider"
-              style={{
-                color: paymentColorHex,
-                borderColor: paymentColorHex,
-                backgroundColor: paymentBgHex || "#ffffff",
-              }}
-            >
-              {paymentStatusText.replace(/_/g, " ")}
-            </span>
-          </div>
-
-          {cleanMethod && (
-            <div className="text-[8.5px] text-gray-700 mt-1.5 font-semibold">
-              Method:{" "}
-              <span className="uppercase font-mono text-black">
-                {cleanMethod.replace(/_/g, " ")}
-              </span>
-            </div>
-          )}
-
-          {payments.length > 0 && (
-            <div className="mt-2 pt-2 border-t border-gray-300">
-              <span className="text-[7.5px] uppercase font-bold text-gray-700 block mb-1 tracking-wide">
-                Payment Transactions:
-              </span>
-              <table className="w-full text-[8px] border-collapse">
-                <tbody>
-                  {payments.map((pm, pIdx) => (
-                    <tr
-                      key={pm.id || pIdx}
-                      className={pIdx === payments.length - 1 ? "" : "border-b border-gray-200"}
-                    >
-                      <td className="py-0.5 font-mono text-gray-600">
-                        {formatDate(pm.payment_date || pm.created_at)}
-                      </td>
-                      <td className="py-0.5 font-bold uppercase text-gray-800 px-1">
-                        {pm.payment_method}
-                      </td>
-                      <td className="py-0.5 text-right font-mono font-bold text-emerald-700">
-                        {formatCurrency(pm.amount)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+        {/* Left: Readable Terms & Conditions (7 cols) */}
+        <div
+          className={`col-span-7 ${density.termsPad} border-r border-black bg-white flex flex-col justify-start ${density.termsText}`}
+        >
+          <p
+            className={`font-black uppercase mb-1.5 ${density.termsHeading} tracking-wider print-red`}
+            style={{ color: "#dc2626" }}
+          >
+            TERMS &amp; CONDITIONS:
+          </p>
+          <ol
+            className={`list-decimal pl-4 ${density.termsGap} font-medium print-red`}
+            style={{ color: "#dc2626" }}
+          >
+            {TERMS_AND_CONDITIONS.map((item, idx) => (
+              <li key={idx} className="pl-0.5" style={{ color: "#dc2626" }}>
+                {item}
+              </li>
+            ))}
+          </ol>
         </div>
 
-        {/* Right: Strictly Conditional Billing Rows */}
-        <div className="col-span-6">
-          <table className={`w-full text-right border-collapse ${density.summaryText}`}>
+        {/* Right: Strictly Conditional Billing Summary Totals (5 cols) */}
+        <div className="col-span-5 flex flex-col bg-white">
+          <table className={`w-full text-right border-collapse flex-1 ${density.summaryText}`}>
             <tbody>
               {visibility.showServices && (
                 <tr className="border-b border-gray-200">
@@ -649,10 +609,11 @@ export function estimateFillerRowCount(params: {
     tablesH += gapPx;
   }
 
-  const termsH = params.layoutMode === "short" ? 132 : 114;
+  // Unified Terms & Conditions (7 cols) + Billing Summary Totals (5 cols)
+  const termsEstimatedH = params.layoutMode === "short" ? 236 : 206;
 
-  const summaryRowH = params.layoutMode === "short" ? 26 : 21;
-  const summaryTotalH = params.layoutMode === "short" ? 32 : 26;
+  const summaryRowH = params.layoutMode === "short" ? 28 : 23;
+  const summaryTotalH = params.layoutMode === "short" ? 34 : 28;
   const summaryRowsCount =
     (hasServices ? 1 : 0) +
     (hasParts ? 1 : 0) +
@@ -660,26 +621,20 @@ export function estimateFillerRowCount(params: {
     (params.showDiscount ? 1 : 0) +
     (params.showVat ? 1 : 0) +
     2; // Paid Amount + Pending Balance
-  const leftSummaryMinH =
-    46 +
-    (params.hasPaymentMethod ? 20 : 0) +
-    (params.paymentCount > 0 ? 22 + params.paymentCount * 16 : 0);
-  const billingH = Math.max(
-    summaryRowsCount * summaryRowH + summaryTotalH + 4,
-    leftSummaryMinH
-  );
+  const totalsEstimatedH = summaryRowsCount * summaryRowH + summaryTotalH + 4;
+  const footerPanelH = Math.max(termsEstimatedH, totalsEstimatedH);
 
   const signaturesH = params.hasStampAndSignature
     ? params.layoutMode === "short"
-      ? 118
+      ? 116
       : 108
     : params.layoutMode === "short"
-    ? 82
+    ? 80
     : 72;
 
-  // Total gaps: header->info, info->table(s), lastTable->terms, terms->billing, billing->signatures
-  const totalGaps = gapPx * 5;
-  const usedHeightPx = headerH + infoGridH + tablesH + termsH + billingH + signaturesH + totalGaps;
+  // Total gaps: header->info, info->table(s), lastTable->terms+totals, terms+totals->signatures
+  const totalGaps = gapPx * 4;
+  const usedHeightPx = headerH + infoGridH + tablesH + footerPanelH + signaturesH + totalGaps;
   const remainingPx = usableHeightPx - usedHeightPx;
 
   if (remainingPx < itemRowH) return 0;
